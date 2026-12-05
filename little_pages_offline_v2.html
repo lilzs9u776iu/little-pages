@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Little Pages</title>
+<style type="text/css">
+body{margin:0;padding:10px;background:#e6d7bd;color:#493727;font-family:"Courier New",Courier,monospace;font-size:16px;line-height:1.5}
+.page{max-width:780px;margin:0 auto;padding:16px;background:#f5ead5;border:1px solid #b99c75}
+h1,h2,h3{font-weight:normal}h1{text-align:center;font-size:28px;letter-spacing:2px;margin:0}
+.subtitle{text-align:center;font-size:11px;letter-spacing:2px;margin:3px 0 16px}
+hr{border:0;border-top:1px solid #b99c75;margin:16px 0}
+label{display:block;margin:12px 0 4px;font-size:12px;letter-spacing:1px;text-transform:uppercase}
+input[type=text],input[type=date],select,textarea{box-sizing:border-box;width:100%;padding:9px;border:1px solid #b99c75;border-radius:0;background:#fffaf0;color:#493727;font-family:"Courier New",Courier,monospace;font-size:16px}
+textarea{min-height:210px;line-height:1.6;resize:vertical}
+button{margin:5px 4px 5px 0;padding:8px 10px;border:1px solid #8b6b4c;border-radius:0;background:#e8d7bb;color:#493727;font-family:"Courier New",Courier,monospace;font-size:14px}
+button:active{background:#d7c09e}
+.small{font-size:12px}.muted{color:#765c43}.toolbar{margin:7px 0}.count{font-size:12px;margin:5px 0}
+.entry{padding:10px;margin:9px 0;border:1px solid #c8ae8c;background:#fff8eb}
+.entry-title{font-size:17px}.entry-meta{font-size:11px;color:#765c43}.entry-body{white-space:pre-wrap;font-size:13px;margin-top:7px;overflow-wrap:break-word}
+.notice{min-height:20px;font-size:12px;color:#65472e}
+.panel{padding:10px;border:1px solid #c8ae8c;background:#efe0c7;margin:12px 0}
+.warning{padding:9px;border:1px solid #a77a4f;background:#f3e2c8;font-size:12px}
+button:focus,input:focus,textarea:focus,select:focus{outline:2px solid #98734e}
+a{color:#76502f}
+</style>
+</head>
+<body>
+<div class="page">
+<h1>Little Pages</h1>
+<div class="subtitle">A PERSONAL WRITING SPACE</div>
+<hr>
+
+<h2>Una página para tus palabras.</h2>
+<p class="small">Un cuaderno privado que vive en tus archivos. Escribe, descarga y llévalo contigo.</p>
+
+<div class="warning"><b>Importante:</b> tus entradas se mantienen solo mientras esta página está abierta. Descárgalas antes de cerrar o recargar. Little Pages no envía tus textos a ningún servidor.</div>
+
+<label for="entryTitle">Título</label>
+<input type="text" id="entryTitle" placeholder="El nombre de tu entrada">
+
+<label for="entryDate">Fecha</label>
+<input type="date" id="entryDate">
+
+<label for="entryCategory">Categoría</label>
+<select id="entryCategory">
+<option value="Diario">Diario</option><option value="Ideas">Ideas</option><option value="Escritos">Escritos</option><option value="Apuntes">Apuntes</option><option value="Otros">Otros</option>
+</select>
+
+<label for="entryTags">Etiquetas</label>
+<input type="text" id="entryTags" placeholder="Ej.: recuerdos, libros, pensamientos">
+
+<label for="entryBody">Tu entrada</label>
+<div class="toolbar">
+<button type="button" onclick="insertFormat('**','**')"><b>B</b> Negrita</button>
+<button type="button" onclick="insertFormat('*','*')"><i>I</i> Cursiva</button>
+<button type="button" onclick="insertLink()">Añadir enlace</button>
+</div>
+<textarea id="entryBody" placeholder="Querido cuaderno..."></textarea>
+<div class="count" id="wordCount">Palabras: 0</div>
+<button type="button" onclick="saveEntry()">Guardar en este cuaderno</button>
+<button type="button" onclick="newEntry()">Nueva entrada</button>
+<div class="notice" id="notice"></div>
+
+<hr>
+<h2>Mis páginas guardadas</h2>
+<p class="small">Estas entradas están en la memoria temporal de esta sesión, hasta que las descargues.</p>
+<div id="entriesList"><p class="small">Todavía no hay entradas.</p></div>
+
+<hr>
+<h2>Mi archivo personal</h2>
+<div class="panel">
+<h3>Descargar una entrada</h3>
+<p class="small">Guarda la entrada que estás editando como archivo de texto o como página HTML.</p>
+<button type="button" onclick="downloadCurrent('txt')">Descargar .TXT</button>
+<button type="button" onclick="downloadCurrent('html')">Descargar .HTML</button>
+</div>
+<div class="panel">
+<h3>Descargar todo mi cuaderno</h3>
+<p class="small">El archivo JSON conserva títulos, fechas, categorías, etiquetas y textos. Es el respaldo que podrás importar en otro dispositivo.</p>
+<button type="button" onclick="exportNotebook()">Descargar cuaderno completo (.JSON)</button>
+</div>
+<div class="panel">
+<h3>Abrir un cuaderno guardado</h3>
+<p class="small">Selecciona un respaldo JSON que hayas descargado anteriormente.</p>
+<input type="file" id="importFile" accept=".json,application/json">
+<button type="button" onclick="importNotebook()">Importar archivo JSON</button>
+<p class="small">Si tu Kindle no permite seleccionar archivos, podrás abrir el respaldo en otro dispositivo y copiar su contenido en el cuadro de importación manual que añadiremos si hace falta.</p>
+<div id="importNotice" class="notice"></div>
+</div>
+
+<hr>
+<p class="small muted">Little Pages · guarda tus palabras, llévalas contigo.</p>
+</div>
+
+<script type="text/javascript">
+var entries = [];
+var editingId = null;
+var nextId = 1;
+
+function el(id){return document.getElementById(id);}
+function trimText(s){return s.replace(/^\s+|\s+$/g,"");}
+function todayString(){
+ var d=new Date();
+ return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);
+}
+function countWords(){
+ var t=trimText(el("entryBody").value);
+ var n=t===""?0:t.split(/\s+/).length;
+ el("wordCount").innerHTML="Palabras: "+n;
+}
+function insertFormat(before,after){
+ var f=el("entryBody"),start=f.selectionStart,end=f.selectionEnd;
+ if(typeof start!=="number"){f.value+=before+after;countWords();return;}
+ var selected=f.value.substring(start,end);
+ f.value=f.value.substring(0,start)+before+selected+after+f.value.substring(end);
+ f.focus();
+ try{f.selectionStart=start+before.length;f.selectionEnd=start+before.length+selected.length;}catch(e){}
+ countWords();
+}
+function insertLink(){
+ var f=el("entryBody");
+ var start=(typeof f.selectionStart==="number")?f.selectionStart:f.value.length;
+ var end=(typeof f.selectionEnd==="number")?f.selectionEnd:f.value.length;
+ var label=f.value.substring(start,end)||"texto del enlace";
+ var url=prompt("Escribe o pega la dirección web:","https://");
+ if(url){
+  var replacement="["+label+"]("+url+")";
+  f.value=f.value.substring(0,start)+replacement+f.value.substring(end);
+  countWords();
+ }
+}
+function saveEntry(){
+ var title=trimText(el("entryTitle").value),body=trimText(el("entryBody").value);
+ if(title===""||body===""){el("notice").innerHTML="Escribe un título y el contenido antes de guardar.";return;}
+ var entry={id:editingId||String(nextId++),title:title,date:el("entryDate").value,category:el("entryCategory").value,tags:el("entryTags").value,body:el("entryBody").value};
+ var found=false,i;
+ for(i=0;i<entries.length;i++){if(entries[i].id===entry.id){entries[i]=entry;found=true;break;}}
+ if(!found){entries.unshift(entry);}
+ editingId=entry.id;
+ renderEntries();
+ el("notice").innerHTML="Entrada guardada en la sesión. ¡Recuerda descargarla!";
+}
+function newEntry(){
+ editingId=null;el("entryTitle").value="";el("entryDate").value=todayString();
+ el("entryCategory").value="Diario";el("entryTags").value="";el("entryBody").value="";
+ countWords();el("notice").innerHTML="Nueva entrada lista.";
+}
+function editEntry(id){
+ var i;
+ for(i=0;i<entries.length;i++){if(entries[i].id===id){
+  var e=entries[i];editingId=e.id;el("entryTitle").value=e.title;el("entryDate").value=e.date;
+  el("entryCategory").value=e.category;el("entryTags").value=e.tags;el("entryBody").value=e.body;
+  countWords();el("notice").innerHTML="Estás editando esta entrada.";window.scrollTo(0,0);return;
+ }}
+}
+function deleteEntry(id){
+ if(!confirm("¿Borrar esta entrada de la sesión?"))return;
+ var a=[],i;for(i=0;i<entries.length;i++){if(entries[i].id!==id)a.push(entries[i]);}
+ entries=a;if(editingId===id)newEntry();renderEntries();
+}
+function escapeHTML(s){
+ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function safeFileName(s){
+ return s.toLowerCase().replace(/[^a-z0-9áéíóúñ -]/g,"").replace(/\s+/g,"-").substring(0,45)||"mi-entrada";
+}
+function currentEntry(){
+ var title=trimText(el("entryTitle").value),body=el("entryBody").value;
+ if(title===""||trimText(body)===""){el("notice").innerHTML="Primero escribe un título y contenido.";return null;}
+ return {id:editingId||"sin-guardar",title:title,date:el("entryDate").value,category:el("entryCategory").value,tags:el("entryTags").value,body:body};
+}
+function downloadData(filename,mime,data){
+ var blob,url,a;
+ try{
+  blob=new Blob([data],{type:mime+";charset=utf-8"});
+  if(window.URL&&window.URL.createObjectURL){
+   url=window.URL.createObjectURL(blob);
+   a=document.createElement("a");a.href=url;a.download=filename;
+   document.body.appendChild(a);a.click();document.body.removeChild(a);
+   window.setTimeout(function(){window.URL.revokeObjectURL(url);},1500);
+   el("notice").innerHTML="Si el navegador lo permite, la descarga comenzará ahora.";
+   return;
+  }
+ }catch(e){}
+ /* Compatibilidad: abrir el contenido como enlace de datos si Blob no está disponible. */
+ try{
+  url="data:"+mime+";charset=utf-8,"+encodeURIComponent(data);
+  window.location.href=url;
+  el("notice").innerHTML="Se intentó abrir el archivo. Usa la opción de guardar del navegador si aparece.";
+ }catch(e2){
+  el("notice").innerHTML="Este navegador no permite descargar directamente. Probaremos una alternativa.";
+ }
+}
+function downloadCurrent(type){
+ var e=currentEntry();if(!e)return;
+ var name=safeFileName(e.title);
+ if(type==="txt"){
+  var text=e.title+"\r\n"+e.date+" | "+e.category+"\r\nEtiquetas: "+e.tags+"\r\n\r\n"+e.body;
+  downloadData(name+".txt","text/plain",text);
+ }else{
+  var doc='<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>'+escapeHTML(e.title)+'</title><style>body{background:#f5ead5;color:#493727;font:16px "Courier New",monospace;padding:25px;line-height:1.6}main{max-width:700px;margin:auto}h1{font-weight:normal;border-bottom:1px solid #b99c75;padding-bottom:10px}.meta{font-size:12px}</style></head><body><main><h1>'+escapeHTML(e.title)+'</h1><p class="meta">'+escapeHTML(e.date)+' | '+escapeHTML(e.category)+' | '+escapeHTML(e.tags)+'</p><div>'+escapeHTML(e.body).replace(/\r?\n/g,"<br>")+'</div></main></body></html>';
+  downloadData(name+".html","text/html",doc);
+ }
+}
+function exportNotebook(){
+ if(entries.length===0){el("notice").innerHTML="Todavía no hay entradas guardadas en este cuaderno.";return;}
+ var data={app:"Little Pages",version:1,exported:new Date().toISOString(),entries:entries};
+ downloadData("little-pages-respaldo.json","application/json",JSON.stringify(data,null,2));
+}
+function renderEntries(){
+ var area=el("entriesList"),html="",i,e;
+ if(entries.length===0){area.innerHTML='<p class="small">Todavía no hay entradas.</p>';return;}
+ for(i=0;i<entries.length;i++){
+  e=entries[i];
+  html+='<div class="entry"><div class="entry-title">'+escapeHTML(e.title)+'</div>';
+  html+='<div class="entry-meta">'+escapeHTML(e.date)+' · '+escapeHTML(e.category)+' · '+escapeHTML(e.tags)+'</div>';
+  html+='<div class="entry-body">'+escapeHTML(e.body)+'</div>';
+  html+='<button type="button" onclick="editEntry(\''+e.id+'\')">Editar</button>';
+  html+='<button type="button" onclick="deleteEntry(\''+e.id+'\')">Borrar</button></div>';
+ }
+ area.innerHTML=html;
+}
+function importNotebook(){
+ var file=el("importFile").files?el("importFile").files[0]:null;
+ if(!file){el("importNotice").innerHTML="Selecciona primero un archivo JSON.";return;}
+ var reader=new FileReader();
+ reader.onload=function(evt){
+  try{
+   var obj=JSON.parse(evt.target.result);
+   if(!obj.entries||!obj.entries.length){el("importNotice").innerHTML="El archivo no contiene entradas.";return;}
+   var i,valid=[];
+   for(i=0;i<obj.entries.length;i++){
+    var e=obj.entries[i];
+    if(e.title!==undefined&&e.body!==undefined){
+     valid.push({id:String(e.id||("importado"+i)),title:String(e.title),date:String(e.date||""),category:String(e.category||"Otros"),tags:String(e.tags||""),body:String(e.body)});
+    }
+   }
+   if(valid.length===0){el("importNotice").innerHTML="No encontré entradas válidas.";return;}
+   entries=valid;editingId=null;renderEntries();
+   el("importNotice").innerHTML="Importación completada: "+valid.length+" entradas.";
+  }catch(err){el("importNotice").innerHTML="No pude leer ese respaldo JSON.";}
+ };
+ reader.readAsText(file);
+}
+el("entryBody").onkeyup=countWords;
+el("entryBody").onchange=countWords;
+el("entryDate").value=todayString();
+window.onbeforeunload=function(){if(entries.length>0)return "Recuerda descargar tus entradas antes de salir.";};
+countWords();renderEntries();
+</script>
+</body>
+</html>
